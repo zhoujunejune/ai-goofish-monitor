@@ -7,10 +7,10 @@ BRANCH = "main"
 DOMAIN = "goofish.47-237-135-203.sslip.io"
 
 def main():
-    sha = os.getenv("GITHUB_SHA", "").lower()
+    sha = os.getenv("GOOFISH_SHA", os.getenv("GITHUB_SHA", "")).lower()
     if not re.fullmatch(r"[a-f0-9]{40}", sha):
         print("GOOFISH_DEPLOY_ERROR=INVALID_COMMIT_SHA"); return 10
-    if os.getenv("GITHUB_REF_NAME") != BRANCH:
+    if os.getenv("GOOFISH_REF_NAME", os.getenv("GITHUB_REF_NAME")) != BRANCH:
         print("GOOFISH_DEPLOY_ERROR=UNEXPECTED_BRANCH"); return 11
     key = os.getenv("ALIBABA_CLOUD_ACCESS_KEY_ID", "")
     secret = os.getenv("ALIBABA_CLOUD_ACCESS_KEY_SECRET", "")
@@ -107,9 +107,8 @@ test -f "$DATA/.env"
 cat > "$ROOT/compose.yaml" <<'EOF'
 services:
   app:
-    image: ghcr.io/usagi-org/ai-goofish:latest
+    image: ai-goofish-monitor:__SHA__
     container_name: ai-goofish-monitor-app
-    pull_policy: always
     init: true
     ports:
       - "127.0.0.1:18000:8000"
@@ -131,7 +130,7 @@ services:
 EOF
 if [ ! -f "$DATA/config.json" ]; then printf "{}\\n" > "$DATA/config.json"; fi
 cd "$ROOT"
-docker compose -f compose.yaml pull
+docker build --pull -t "ai-goofish-monitor:$SHA" "$RELEASE"
 docker compose -f compose.yaml up -d
 # Wait for app; don't report success until local health endpoint responds.
 OK=false
