@@ -34,6 +34,7 @@ APP="$ROOT/app"
 DATA="$ROOT/data"
 DOMAIN="__DOMAIN__"
 PW_B64="__PW_B64__"
+FUTURES_PID_BEFORE="$(systemctl show -p MainPID --value zl-futures-bot-paper.service 2>/dev/null || true)"
 # Refuse to touch unrelated services or directories.
 test -d /opt || exit 30
 mkdir -p "$ROOT/releases" "$DATA"/{state,prompts,logs,images,jsonl,price_history}
@@ -169,12 +170,14 @@ docker compose -f compose.yaml up -d
 # Wait for app; don't report success until local health endpoint responds.
 OK=false
 for i in $(seq 1 45); do
-  if curl -fsS --max-time 4 http://127.0.0.1:18000/ >/dev/null; then OK=true; break; fi
+  if curl -fsS --max-time 4 http://127.0.0.1:18000/health | grep -q '"status"[[:space:]]*:[[:space:]]*"healthy"'; then OK=true; break; fi
   sleep 4
 done
 $OK || { docker logs --tail 80 ai-goofish-monitor-app; exit 40; }
 # Verify service remains loopback-only and futures bot PID/service remain unchanged.
 systemctl is-active --quiet zl-futures-bot-paper.service
+FUTURES_PID_AFTER="$(systemctl show -p MainPID --value zl-futures-bot-paper.service)"
+test -n "$FUTURES_PID_BEFORE" && test "$FUTURES_PID_BEFORE" = "$FUTURES_PID_AFTER"
 test "$(docker inspect -f '{{.HostConfig.PortBindings}}' ai-goofish-monitor-app | grep -c '127.0.0.1')" -ge 1
 echo GOOFISH_CONTAINER_HEALTHY=true
 echo GOOFISH_BIND_ADDRESS=127.0.0.1:18000
