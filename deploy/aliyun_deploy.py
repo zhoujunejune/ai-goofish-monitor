@@ -114,7 +114,8 @@ if ! systemctl reload caddy; then
   systemctl reload caddy
   echo GOOFISH_CADDY_RELOAD_ROLLED_BACK
   exit 36
-fi# Create runtime config only once; never overwrite user data or credentials.
+fi
+# Create runtime config only once; never overwrite user data or credentials.
 # Seed the persistent prompt directory once so the bind mount does not hide
 # the defaults baked into the image. Never overwrite user-edited prompts.
 if [ -d "$RELEASE/prompts" ] && [ -z "$(find "$DATA/prompts" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
