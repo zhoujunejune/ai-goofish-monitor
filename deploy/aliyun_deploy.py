@@ -100,6 +100,14 @@ EOF
   fi
 fi
 # Create runtime config only once; never overwrite user data or credentials.
+# Seed the persistent prompt directory once so the bind mount does not hide
+# the defaults baked into the image. Never overwrite user-edited prompts.
+if [ -d "$RELEASE/prompts" ] && [ -z "$(find "$DATA/prompts" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+  cp -a "$RELEASE/prompts/." "$DATA/prompts/"
+fi
+# The legacy importer expects a JSON list; start with an empty list, not an object.
+if [ ! -f "$DATA/config.json" ]; then printf '[]\\n' > "$DATA/config.json"; fi
+
 if [ ! -f "$DATA/.env" ]; then
   APP_PASS="$(printf '%s' "$PW_B64" | base64 -d)"
   python3 - "$DATA/.env" "$APP_PASS" <<'PY'
@@ -155,7 +163,6 @@ services:
       - /opt/ai-goofish-monitor/data/config.json:/app/config.json
     restart: unless-stopped
 EOF
-if [ ! -f "$DATA/config.json" ]; then printf "{}\\n" > "$DATA/config.json"; fi
 cd "$ROOT"
 docker build --pull -t "ai-goofish-monitor:$SHA" "$RELEASE"
 docker compose -f compose.yaml up -d
