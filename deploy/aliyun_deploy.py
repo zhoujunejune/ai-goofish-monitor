@@ -104,10 +104,10 @@ PY
 fi
 test -f "$DATA/.env"
 # Runtime compose is deliberately loopback-only; all persistent data stays outside release dirs.
-cat > "$ROOT/compose.yaml" <<'EOF'
+cat > "$ROOT/compose.yaml" <<EOF
 services:
   app:
-    image: ai-goofish-monitor:__SHA__
+    image: ai-goofish-monitor:${SHA}
     container_name: ai-goofish-monitor-app
     init: true
     ports:
