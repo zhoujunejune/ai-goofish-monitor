@@ -73,7 +73,9 @@ CADDY=/etc/caddy/Caddyfile
 test -s "$CADDY" || { echo GOOFISH_ABORT_CADDY_NOT_FOUND; exit 32; }
 systemctl is-active --quiet caddy || { echo GOOFISH_ABORT_CADDY_NOT_ACTIVE; exit 33; }
 if ! grep -qF "$DOMAIN" "$CADDY"; then
-  HASH="$(printf '%s' "$PW_B64" | base64 -d | caddy hash-password --algorithm bcrypt --stdin)"
+  CADDY_BACKUP="$ROOT/Caddyfile.pre-goofish.$(date -u +%Y%m%dT%H%M%SZ)"
+  cp -a "$CADDY" "$CADDY_BACKUP"
+  HASH="$(printf '%s\\n' "$(printf '%s' "$PW_B64" | base64 -d)" | caddy hash-password --algorithm bcrypt)"
   cat >> "$CADDY" <<EOF
 
 $DOMAIN {
@@ -84,8 +86,18 @@ $DOMAIN {
     reverse_proxy 127.0.0.1:18000
 }
 EOF
-  caddy validate --config "$CADDY" --adapter caddyfile
-  systemctl reload caddy
+  if ! caddy validate --config "$CADDY" --adapter caddyfile; then
+    cp -a "$CADDY_BACKUP" "$CADDY"
+    echo GOOFISH_CADDY_CONFIG_ROLLED_BACK
+    exit 35
+  fi
+  if ! systemctl reload caddy; then
+    cp -a "$CADDY_BACKUP" "$CADDY"
+    caddy validate --config "$CADDY" --adapter caddyfile
+    systemctl reload caddy
+    echo GOOFISH_CADDY_RELOAD_ROLLED_BACK
+    exit 36
+  fi
 fi
 # Create runtime config only once; never overwrite user data or credentials.
 if [ ! -f "$DATA/.env" ]; then
