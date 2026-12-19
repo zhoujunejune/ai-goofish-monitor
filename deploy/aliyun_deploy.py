@@ -75,7 +75,7 @@ systemctl is-active --quiet caddy || { echo GOOFISH_ABORT_CADDY_NOT_ACTIVE; exit
 if ! grep -qF "$DOMAIN" "$CADDY"; then
   CADDY_BACKUP="$ROOT/Caddyfile.pre-goofish.$(date -u +%Y%m%dT%H%M%SZ)"
   cp -a "$CADDY" "$CADDY_BACKUP"
-  HASH="$(printf '%s\\n' "$(printf '%s' "$PW_B64" | base64 -d)" | caddy hash-password --algorithm bcrypt)"
+  HASH="$(printf '%s\n' "$(printf '%s' "$PW_B64" | base64 -d)" | caddy hash-password --algorithm bcrypt)"
   cat >> "$CADDY" <<EOF
 
 $DOMAIN {
