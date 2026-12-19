@@ -129,7 +129,7 @@ services:
       - /opt/ai-goofish-monitor/data/config.json:/app/config.json
     restart: unless-stopped
 EOF
-touch "$DATA/config.json"
+if [ ! -f "$DATA/config.json" ]; then printf "{}\\n" > "$DATA/config.json"; fi
 cd "$ROOT"
 docker compose -f compose.yaml pull
 docker compose -f compose.yaml up -d
