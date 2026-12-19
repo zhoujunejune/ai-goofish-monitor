@@ -73,34 +73,48 @@ docker compose version >/dev/null
 CADDY=/etc/caddy/Caddyfile
 test -s "$CADDY" || { echo GOOFISH_ABORT_CADDY_NOT_FOUND; exit 32; }
 systemctl is-active --quiet caddy || { echo GOOFISH_ABORT_CADDY_NOT_ACTIVE; exit 33; }
-if ! grep -qF "$DOMAIN" "$CADDY"; then
-  CADDY_BACKUP="$ROOT/Caddyfile.pre-goofish.$(date -u +%Y%m%dT%H%M%SZ)"
-  cp -a "$CADDY" "$CADDY_BACKUP"
-  HASH="$(printf '%s\n' "$(printf '%s' "$PW_B64" | base64 -d)" | caddy hash-password --algorithm bcrypt)"
-  cat >> "$CADDY" <<EOF
+CADDY_BACKUP="$ROOT/Caddyfile.pre-goofish.$(date -u +%Y%m%dT%H%M%SZ)"
+cp -a "$CADDY" "$CADDY_BACKUP"
+HASH="$(printf '%s\n' "$(printf '%s' "$PW_B64" | base64 -d)" | caddy hash-password --algorithm bcrypt)"
+python3 - "$CADDY" "$DOMAIN" "$HASH" <<'PY'
+import re, sys
+from pathlib import Path
 
-$DOMAIN {
-    encode zstd gzip
-    basic_auth {
-        admin $HASH
-    }
-    reverse_proxy 127.0.0.1:18000
-}
-EOF
-  if ! caddy validate --config "$CADDY" --adapter caddyfile; then
-    cp -a "$CADDY_BACKUP" "$CADDY"
-    echo GOOFISH_CADDY_CONFIG_ROLLED_BACK
-    exit 35
-  fi
-  if ! systemctl reload caddy; then
-    cp -a "$CADDY_BACKUP" "$CADDY"
-    caddy validate --config "$CADDY" --adapter caddyfile
-    systemctl reload caddy
-    echo GOOFISH_CADDY_RELOAD_ROLLED_BACK
-    exit 36
-  fi
+path = Path(sys.argv[1])
+domain = sys.argv[2]
+hashed = sys.argv[3]
+content = path.read_text(encoding="utf-8")
+pattern = re.compile(rf"(?ms)^{re.escape(domain)}[ \t]*\{{.*?^\}}[ \t]*")
+matches = list(pattern.finditer(content))
+if len(matches) > 1:
+    raise SystemExit("GOOFISH_ABORT_DUPLICATE_CADDY_SITE_BLOCK")
+block = (
+    f"{domain} {{\n"
+    "    encode zstd gzip\n"
+    "    basic_auth {\n"
+    f"        admin {hashed}\n"
+    "    }\n"
+    "    reverse_proxy 127.0.0.1:18000\n"
+    "}"
+)
+if matches:
+    content = pattern.sub(lambda _: block, content, count=1)
+else:
+    content = content.rstrip() + "\n\n" + block + "\n"
+path.write_text(content, encoding="utf-8")
+PY
+if ! caddy validate --config "$CADDY" --adapter caddyfile; then
+  cp -a "$CADDY_BACKUP" "$CADDY"
+  echo GOOFISH_CADDY_CONFIG_ROLLED_BACK
+  exit 35
 fi
-# Create runtime config only once; never overwrite user data or credentials.
+if ! systemctl reload caddy; then
+  cp -a "$CADDY_BACKUP" "$CADDY"
+  caddy validate --config "$CADDY" --adapter caddyfile
+  systemctl reload caddy
+  echo GOOFISH_CADDY_RELOAD_ROLLED_BACK
+  exit 36
+fi# Create runtime config only once; never overwrite user data or credentials.
 # Seed the persistent prompt directory once so the bind mount does not hide
 # the defaults baked into the image. Never overwrite user-edited prompts.
 if [ -d "$RELEASE/prompts" ] && [ -z "$(find "$DATA/prompts" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
