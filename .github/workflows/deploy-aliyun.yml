@@ -1,0 +1,48 @@
+name: Deploy Goofish monitor to Alibaba SWAS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/aliyun_deploy.py'
+      - '.github/workflows/deploy-aliyun.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goofish-monitor-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate deployment target and script
+        run: |
+          python -m py_compile deploy/aliyun_deploy.py
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('deploy/aliyun_deploy.py').read_text()
+          assert 'bc690db99d43448ea0aed4b55547aafc' in p
+          assert 'ap-southeast-1' in p
+          assert '/opt/ai-goofish-monitor' in p
+          assert '127.0.0.1:18000:8000' in p
+          assert 'zl-futures-bot-paper.service' in p
+          assert 'systemctl restart zl-futures-bot-paper.service' not in p
+          print('GOOFISH_DEPLOY_SCRIPT_GUARDS_PASS')
+          PY
+      - name: Install Alibaba SWAS SDK
+        run: python -m pip install -q alibabacloud_swas_open20200601==4.0.0
+      - name: Deploy independent Goofish console through Alibaba Cloud Assistant
+        env:
+          ALIBABA_CLOUD_ACCESS_KEY_ID: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_ID }}
+          ALIBABA_CLOUD_ACCESS_KEY_SECRET: ${{ secrets.ALIBABA_CLOUD_ACCESS_KEY_SECRET }}
+          ZL_PANEL_PASSWORD: ${{ secrets.ZL_PANEL_PASSWORD }}
+        run: python deploy/aliyun_deploy.py
