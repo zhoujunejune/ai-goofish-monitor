@@ -20,8 +20,8 @@ jobs:
           set -euo pipefail
           tmp="$(mktemp -d)"
           git clone --depth 1 --branch master https://github.com/Usagi-org/ai-goofish-monitor.git "$tmp/upstream"
-          rsync -a --delete --exclude='.git' --exclude='.github/workflows/import-upstream.yml' "$tmp/upstream/" "$GITHUB_WORKSPACE/"
-          rm -f .github/workflows/import-upstream.yml
+          rsync -a --delete --exclude='.git' --exclude='.github/workflows' "$tmp/upstream/" "$GITHUB_WORKSPACE/"
+          rm -rf .github/workflows
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
