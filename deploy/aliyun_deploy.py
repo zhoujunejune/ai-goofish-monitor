@@ -46,11 +46,26 @@ fi
 git -C "$RELEASE" fetch --depth=1 origin "$SHA"
 git -C "$RELEASE" checkout --force --detach "$SHA"
 test "$(git -C "$RELEASE" rev-parse HEAD)" = "$SHA"
-# Docker must already exist or be installed without altering existing application services.
+# Install Docker Engine only when absent. Debian/Ubuntu mirrors may not publish
+# docker-compose-plugin, so install the official Compose v2 CLI plugin separately.
 if ! command -v docker >/dev/null 2>&1; then
   apt-get update -qq
-  apt-get install -y docker.io docker-compose-plugin
+  apt-get install -y docker.io curl ca-certificates
   systemctl enable --now docker
+fi
+systemctl is-active --quiet docker || systemctl start docker
+if ! docker compose version >/dev/null 2>&1; then
+  apt-get update -qq
+  apt-get install -y curl ca-certificates
+  ARCH="$(uname -m)"
+  case "$ARCH" in
+    x86_64|amd64) COMPOSE_ARCH=x86_64 ;;
+    aarch64|arm64) COMPOSE_ARCH=aarch64 ;;
+    *) echo "GOOFISH_ABORT_UNSUPPORTED_ARCH=$ARCH"; exit 34 ;;
+  esac
+  install -d -m 0755 /usr/local/lib/docker/cli-plugins
+  curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-$COMPOSE_ARCH" -o /usr/local/lib/docker/cli-plugins/docker-compose
+  chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose
 fi
 docker compose version >/dev/null
 # Reuse the existing Caddy ingress only; never replace its configuration.
