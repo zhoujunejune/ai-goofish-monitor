@@ -106,7 +106,7 @@ if [ -d "$RELEASE/prompts" ] && [ -z "$(find "$DATA/prompts" -mindepth 1 -maxdep
   cp -a "$RELEASE/prompts/." "$DATA/prompts/"
 fi
 # The legacy importer expects a JSON list; start with an empty list, not an object.
-if [ ! -f "$DATA/config.json" ]; then printf '[]\\n' > "$DATA/config.json"; fi
+if [ ! -f "$DATA/config.json" ]; then printf '[]\n' > "$DATA/config.json"; fi
 
 if [ ! -f "$DATA/.env" ]; then
   APP_PASS="$(printf '%s' "$PW_B64" | base64 -d)"
