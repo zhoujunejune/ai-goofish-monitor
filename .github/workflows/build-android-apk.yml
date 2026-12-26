@@ -32,6 +32,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Diagnose production HTTPS endpoint
+        run: |
+          echo "=== DNS ==="
+          getent ahosts goofish.47-237-135-203.sslip.io || true
+          echo "=== TLS handshake ==="
+          timeout 15 openssl s_client -connect goofish.47-237-135-203.sslip.io:443 -servername goofish.47-237-135-203.sslip.io -brief </dev/null || true
+          echo "=== HTTPS response ==="
+          curl -vkI --connect-timeout 10 --max-time 20 https://goofish.47-237-135-203.sslip.io/ || true
       - name: Build debug APK
         working-directory: android-app
         run: gradle --no-daemon :app:assembleDebug

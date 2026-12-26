@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var statusText: TextView
     private lateinit var securePrefs: android.content.SharedPreferences
+    private var mainFrameLoadError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,10 +115,43 @@ class MainActivity : Activity() {
                     else askForGatewayCredentials(handler)
                 }
 
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    mainFrameLoadError = null
+                    statusText.text = "正在连接生产监控服务…"
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    statusText.text = "已连接 · 生产监控服务"
-                    applyDarkTheme()
+                    if (mainFrameLoadError == null) {
+                        statusText.text = "页面已加载 · 生产监控服务"
+                        applyDarkTheme()
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true) {
+                        val detail = error?.description?.toString() ?: "网络连接失败"
+                        mainFrameLoadError = detail
+                        statusText.text = "连接失败 · $detail"
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    if (request?.isForMainFrame == true) {
+                        mainFrameLoadError = "HTTP ${errorResponse?.statusCode ?: "错误"}"
+                        statusText.text = "服务器返回异常 · $mainFrameLoadError"
+                    }
                 }
 
                 override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: android.net.http.SslError?) {
