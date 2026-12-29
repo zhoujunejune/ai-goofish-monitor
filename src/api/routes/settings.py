@@ -288,9 +288,9 @@ async def update_ai_settings(settings: AISettingsModel):
 @router.post("/ai/test")
 async def test_ai_settings(settings: dict):
     """测试AI模型设置是否有效"""
+    client = None
     try:
         from openai import OpenAI
-        import httpx
 
         stored_api_key = env_manager.get_value("OPENAI_API_KEY", "")
         submitted_api_key = settings.get("OPENAI_API_KEY", "")
@@ -302,17 +302,20 @@ async def test_ai_settings(settings: dict):
             return {"success": False, "message": "缺少 DeepSeek API Key，请先填写并保存后再测试。"}
         if not base_url or not model_name:
             return {"success": False, "message": "API Base URL 和模型名称不能为空。"}
-        client_params = {
-            "api_key": api_key,
-            "base_url": base_url,
-            "timeout": httpx.Timeout(30.0),
-        }
 
-        proxy_url = settings.get("PROXY_URL", "")
+        # OpenAI SDK 当前依赖的 HTTP transport 可能与项目直接导入的
+        # httpx 不是同一个模块类型；传入 httpx.Timeout/httpx.Client 会触发
+        # Invalid timeout 类型错误。使用 SDK 原生数值 timeout，并通过环境变量配置代理。
+        proxy_url = (settings.get("PROXY_URL") or "").strip()
         if proxy_url:
-            client_params["http_client"] = httpx.Client(proxy=proxy_url)
+            os.environ["HTTP_PROXY"] = proxy_url
+            os.environ["HTTPS_PROXY"] = proxy_url
 
-        client = OpenAI(**client_params)
+        client = OpenAI(
+            api_key=api_key,
+            base_url=base_url,
+            timeout=30.0,
+        )
         messages = [{"role": "user", "content": AI_TEST_PROMPT}]
         api_mode = CHAT_COMPLETIONS_API_MODE
 
@@ -352,3 +355,6 @@ async def test_ai_settings(settings: dict):
             "success": False,
             "message": f"AI模型连接测试失败: {exc}",
         }
+    finally:
+        if client is not None:
+            client.close()
