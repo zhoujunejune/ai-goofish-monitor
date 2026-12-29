@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deploy ai-goofish-monitor to the existing Alibaba SWAS instance via Cloud Assistant."""
-import base64, os, re, sys, time, shlex
+import base64, json, os, re, sys, time, shlex
 REGION = "ap-southeast-1"
 INSTANCE = "bc690db99d43448ea0aed4b55547aafc"
 BRANCH = "main"
@@ -24,6 +24,31 @@ def main():
     from alibabacloud_tea_openapi import models as om
     client = Client(om.Config(access_key_id=key, access_key_secret=secret,
         endpoint="swas.ap-southeast-1.aliyuncs.com", region_id=REGION))
+    # Read-only preflight: verify SWAS instance and Cloud Assistant before deployment.
+    try:
+        instance_resp = client.list_instances(m.ListInstancesRequest(
+            region_id=REGION, instance_ids=json.dumps([INSTANCE])))
+        instances = getattr(instance_resp.body, "instances", None) or []
+        if not instances:
+            print("GOOFISH_PREFLIGHT_ERROR=INSTANCE_NOT_FOUND"); return 18
+        instance_status = str(getattr(instances[0], "status", "Unknown"))
+        print("GOOFISH_INSTANCE_STATUS=" + instance_status, flush=True)
+        if instance_status != "Running":
+            print("GOOFISH_PREFLIGHT_BLOCKED=INSTANCE_NOT_RUNNING"); return 18
+    except Exception as exc:
+        print("GOOFISH_INSTANCE_PREFLIGHT_ERROR=" + type(exc).__name__, flush=True)
+    try:
+        assistant_resp = client.describe_cloud_assistant_status(
+            m.DescribeCloudAssistantStatusRequest(
+                region_id=REGION, page_number=1, page_size=10, instance_ids=[INSTANCE]))
+        statuses = getattr(assistant_resp.body, "cloud_assistant_status", None) or []
+        installed = bool(statuses and getattr(statuses[0], "status", False))
+        print("GOOFISH_CLOUD_ASSISTANT_INSTALLED=" + str(installed).lower(), flush=True)
+        if not installed:
+            print("GOOFISH_PREFLIGHT_BLOCKED=CLOUD_ASSISTANT_NOT_INSTALLED"); return 19
+    except Exception as exc:
+        print("GOOFISH_ASSISTANT_PREFLIGHT_ERROR=" + type(exc).__name__, flush=True)
+
     pw_b64 = base64.b64encode(panel_password.encode()).decode()
     cmd = r"""#!/usr/bin/env bash
 set -Eeuo pipefail
@@ -234,8 +259,9 @@ echo GOOFISH_FUTURES_SERVICE_UNCHANGED=true
         invoke_id = response.body.invoke_id
         if not invoke_id:
             print("GOOFISH_DEPLOY_ERROR=NO_INVOCATION_ID"); return 14
-        print("GOOFISH_TARGET_INSTANCE=" + INSTANCE)
-        print("GOOFISH_COMMIT=" + sha)
+        print("GOOFISH_TARGET_INSTANCE=" + INSTANCE, flush=True)
+        print("GOOFISH_COMMIT=" + sha, flush=True)
+        print("GOOFISH_INVOKE_ID=" + str(invoke_id), flush=True)
         for _ in range(240):
             time.sleep(5)
             result = client.describe_invocation_result(m.DescribeInvocationResultRequest(
@@ -253,6 +279,9 @@ echo GOOFISH_FUTURES_SERVICE_UNCHANGED=true
             except Exception: pass
             print("GOOFISH_CLOUD_ASSISTANT_STATUS=" + status)
             print("GOOFISH_EXIT_CODE=" + str(inv.exit_code))
+            print("GOOFISH_ERROR_CODE=" + str(getattr(inv, "error_code", "")))
+            print("GOOFISH_ERROR_INFO=" + str(getattr(inv, "error_info", "")))
+            print("GOOFISH_INVOKE_RECORD_STATUS=" + str(getattr(inv, "invoke_record_status", "")))
             # Never print the full command or secret-bearing output.
             for line in raw.splitlines():
                 if line.startswith("GOOFISH_"): print(line)
