@@ -49,6 +49,14 @@ def main():
     except Exception as exc:
         print("GOOFISH_ASSISTANT_PREFLIGHT_ERROR=" + type(exc).__name__, flush=True)
 
+    # Best-effort repair of the Cloud Assistant package only; do not reboot the host.
+    try:
+        client.install_cloud_assistant(m.InstallCloudAssistantRequest(
+            region_id=REGION, instance_ids=[INSTANCE]))
+        print("GOOFISH_CLOUD_ASSISTANT_REPAIR_REQUEST=SUBMITTED", flush=True)
+    except Exception as exc:
+        print("GOOFISH_CLOUD_ASSISTANT_REPAIR_REQUEST_ERROR=" + type(exc).__name__, flush=True)
+
     pw_b64 = base64.b64encode(panel_password.encode()).decode()
     cmd = r"""#!/usr/bin/env bash
 set -Eeuo pipefail
