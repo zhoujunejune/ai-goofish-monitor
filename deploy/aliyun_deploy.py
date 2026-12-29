@@ -153,6 +153,30 @@ p.write_text("\n".join([
 p.chmod(0o600)
 PY
 fi
+# Synchronize only the Goofish admin password on every deployment.
+# Preserve all other persistent runtime settings and user data.
+APP_PASS="$(printf '%s' "$PW_B64" | base64 -d)"
+python3 - "$DATA/.env" "$APP_PASS" <<'PY'
+import shlex, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+password = sys.argv[2]
+lines = path.read_text(encoding="utf-8").splitlines()
+replacement = "WEB_PASSWORD=" + shlex.quote(password)
+out = []
+found = False
+for line in lines:
+    if line.startswith("WEB_PASSWORD="):
+        if not found:
+            out.append(replacement)
+            found = True
+    else:
+        out.append(line)
+if not found:
+    out.append(replacement)
+path.write_text("\\n".join(out) + "\\n", encoding="utf-8")
+path.chmod(0o600)
+PY
 test -f "$DATA/.env"
 # Runtime compose is deliberately loopback-only; all persistent data stays outside release dirs.
 cat > "$ROOT/compose.yaml" <<EOF
