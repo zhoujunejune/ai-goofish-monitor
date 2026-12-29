@@ -6,6 +6,11 @@ on:
     paths:
       - 'deploy/aliyun_deploy.py'
       - '.github/workflows/deploy-aliyun.yml'
+      - 'src/**'
+      - 'web-ui/**'
+      - '.env.example'
+      - 'requirements*.txt'
+      - 'Dockerfile*'
   workflow_dispatch:
 
 permissions:
