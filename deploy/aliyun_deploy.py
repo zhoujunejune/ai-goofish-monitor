@@ -174,7 +174,7 @@ for line in lines:
         out.append(line)
 if not found:
     out.append(replacement)
-path.write_text("\\n".join(out) + "\\n", encoding="utf-8")
+path.write_text("\n".join(out) + "\n", encoding="utf-8")
 path.chmod(0o600)
 PY
 test -f "$DATA/.env"
