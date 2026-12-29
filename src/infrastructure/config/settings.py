@@ -41,8 +41,8 @@ else:
 class AISettings(_EnvSettings):
     """AI模型配置"""
     api_key: Optional[str] = _env_field(None, "OPENAI_API_KEY")
-    base_url: str = _env_field("", "OPENAI_BASE_URL")
-    model_name: str = _env_field("", "OPENAI_MODEL_NAME")
+    base_url: str = _env_field("https://api.deepseek.com", "OPENAI_BASE_URL")
+    model_name: str = _env_field("deepseek-flash", "OPENAI_MODEL_NAME")
     proxy_url: Optional[str] = _env_field(None, "PROXY_URL")
     debug_mode: bool = _env_field(False, "AI_DEBUG_MODE")
     enable_response_format: bool = _env_field(True, "ENABLE_RESPONSE_FORMAT")
@@ -51,7 +51,7 @@ class AISettings(_EnvSettings):
 
     def is_configured(self) -> bool:
         """检查AI是否已正确配置"""
-        return bool(self.base_url and self.model_name)
+        return bool(self.api_key and self.api_key.strip() and self.base_url and self.model_name)
 
 
 class NotificationSettings(_EnvSettings):

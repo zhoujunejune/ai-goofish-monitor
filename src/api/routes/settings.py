@@ -296,9 +296,15 @@ async def test_ai_settings(settings: dict):
         submitted_api_key = settings.get("OPENAI_API_KEY", "")
         api_key = submitted_api_key or stored_api_key
 
+        base_url = settings.get("OPENAI_BASE_URL") or "https://api.deepseek.com"
+        model_name = settings.get("OPENAI_MODEL_NAME") or "deepseek-flash"
+        if not api_key:
+            return {"success": False, "message": "缺少 DeepSeek API Key，请先填写并保存后再测试。"}
+        if not base_url or not model_name:
+            return {"success": False, "message": "API Base URL 和模型名称不能为空。"}
         client_params = {
             "api_key": api_key,
-            "base_url": settings.get("OPENAI_BASE_URL", ""),
+            "base_url": base_url,
             "timeout": httpx.Timeout(30.0),
         }
 
@@ -306,7 +312,6 @@ async def test_ai_settings(settings: dict):
         if proxy_url:
             client_params["http_client"] = httpx.Client(proxy=proxy_url)
 
-        model_name = settings.get("OPENAI_MODEL_NAME", "")
         client = OpenAI(**client_params)
         messages = [{"role": "user", "content": AI_TEST_PROMPT}]
         api_mode = CHAT_COMPLETIONS_API_MODE
